@@ -1,0 +1,26 @@
+# deps y build
+node_modules/
+dist/
+.astro/
+coverage/
+
+# variables locales (.env.development sí se versiona: solo activa el mock)
+.env
+.env.local
+.env.*.local
+
+# Apps Script
+.clasp.json
+.clasprc.json
+
+# posibles datos reales exportados de una hoja
+*.csv
+*.xlsx
+
+# sistema y editores
+.DS_Store
+Thumbs.db
+*.log
+.idea/
+.vscode/
+.claude/
