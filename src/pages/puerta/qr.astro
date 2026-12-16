@@ -1,0 +1,47 @@
+---
+// Printable/scannable QR codes for the mock attendees. Rendered at build time: no client JS.
+import '../../styles/global.css';
+import QRCode from 'qrcode';
+import { seedAsistentes } from '../../lib/api.mock';
+
+const rows = seedAsistentes();
+const cases = [
+  { row: rows[0]!, expect: '✅ Puede pasar (ámbar si lo escaneas otra vez)' },
+  { row: rows[1]!, expect: '✅ Puede pasar' },
+  { row: rows[24]!, expect: '⚠️ Ya ingresó' },
+  { row: rows[30]!, expect: '❌ Pendiente' },
+  { row: rows[37]!, expect: '❌ No válida' },
+  { row: { id: 'este-qr-no-existe', nombres: 'Alguien que no está' }, expect: '❌ No está en tu lista' },
+];
+const codes = await Promise.all(
+  cases.map(async (c) => ({ ...c, svg: await QRCode.toString(c.row.id, { type: 'svg', margin: 2 }) })),
+);
+---
+
+<!doctype html>
+<html lang="es-PE">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>QRs de prueba · even.tito</title>
+    <link rel="icon" href="data:," />
+  </head>
+  <body class="bg-white text-zinc-900">
+    <main class="mx-auto max-w-lg space-y-24 px-4 py-8">
+      <header>
+        <h1 class="text-2xl font-bold">QRs de prueba</h1>
+        <p class="mt-2">Ábrelos en otra pantalla y escanéalos desde la app de puerta, en modo demo.</p>
+      </header>
+      {codes.map((c) => (
+        <figure class="text-center">
+          <div class="mx-auto w-64 [&_svg]:w-full" set:html={c.svg} />
+          <figcaption>
+            <span class="block font-semibold">{c.row.nombres}</span>
+            <span class="block">{c.expect}</span>
+          </figcaption>
+        </figure>
+      ))}
+    </main>
+  </body>
+</html>

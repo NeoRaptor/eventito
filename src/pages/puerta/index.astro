@@ -1,0 +1,191 @@
+---
+import '../../styles/global.css';
+import events from '../../data/events.json';
+
+const apis = Object.fromEntries(events.map((e) => [e.slug, e.apiUrl]));
+const mock = import.meta.env.PUBLIC_API_MOCK === '1';
+
+const focus = 'focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-sky-400';
+const btn = `flex min-h-16 w-full items-center justify-center gap-3 rounded-2xl px-4 text-xl font-semibold ${focus}`;
+const primary = `${btn} bg-white text-black active:bg-zinc-300`;
+const secondary = `${btn} bg-zinc-800 text-white active:bg-zinc-700`;
+const field = `min-h-14 w-full rounded-xl border border-zinc-600 bg-zinc-900 px-4 text-xl text-white ${focus}`;
+const key = `min-h-16 rounded-xl bg-zinc-800 text-3xl font-semibold active:bg-zinc-600 ${focus}`;
+---
+
+<!doctype html>
+<html lang="es-PE" style="color-scheme: dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#09090b" />
+    <meta name="robots" content="noindex" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Puerta · even.tito</title>
+    <link rel="icon" href="data:," />
+  </head>
+  <body class="min-h-dvh bg-zinc-950 text-xl text-white antialiased print:bg-white print:text-black">
+    <div
+      id="app"
+      class="mx-auto flex min-h-dvh max-w-lg flex-col print:hidden"
+      data-apis={JSON.stringify(apis)}
+      data-mock={mock ? '1' : ''}
+    >
+      <header
+        id="status"
+        class="sticky top-0 z-20 flex min-h-12 items-center gap-3 border-b border-zinc-800 bg-zinc-950 px-4 py-2"
+        hidden
+      >
+        <span id="status-dot" class="size-3 shrink-0 rounded-full bg-zinc-500" aria-hidden="true"></span>
+        <span id="status-text" role="status"></span>
+      </header>
+
+      <section data-view="nosession" class="flex flex-1 flex-col justify-center gap-6 p-6 text-center" hidden>
+        <h1 class="text-3xl font-bold">Control de puerta</h1>
+        <p class="text-zinc-300">Abre el link de puerta que te pasó el organizador.</p>
+        {mock && <button id="demo" type="button" class={primary}>Entrar a la demo</button>}
+      </section>
+
+      <section data-view="home" class="flex flex-1 flex-col gap-4 p-4" hidden>
+        <div class="flex items-baseline justify-between gap-3 py-2">
+          <h1 id="event-name" class="text-2xl font-bold"></h1>
+          <p class="shrink-0 text-zinc-300">
+            <span id="count" class="text-3xl font-bold text-white"></span>
+            <span class="sr-only">ingresaron</span>
+          </p>
+        </div>
+        <p id="never-synced" class="rounded-2xl bg-amber-400 p-4 text-black" hidden>
+          Todavía no descargamos la lista. Conéctate a internet una vez antes de abrir la puerta.
+        </p>
+        <button id="conflicts-open" type="button" class={`${btn} bg-amber-400 text-black`} hidden></button>
+        <button type="button" data-go="scan" class={`${primary} min-h-36 flex-col text-2xl`}>
+          <span class="text-5xl" aria-hidden="true">📷</span>Escanear QR
+        </button>
+        <button type="button" data-go="search" class={`${secondary} min-h-20`}>
+          <span aria-hidden="true">🔎</span>Buscar DNI o nombre
+        </button>
+        <button type="button" data-go="sale" class={`${secondary} min-h-20`}>
+          <span aria-hidden="true">＋</span>Venta en puerta
+        </button>
+        <div class="mt-auto grid grid-cols-2 gap-3 pt-4">
+          <button id="print-btn" type="button" class={secondary}>Imprimir</button>
+          <button id="sync-btn" type="button" class={secondary}>Actualizar</button>
+        </div>
+        <p id="offline-ready" class="text-center text-base text-zinc-400" hidden>
+          Lista para abrir sin señal en este celular.
+        </p>
+      </section>
+
+      <section data-view="scan" class="flex flex-1 flex-col gap-4 p-4" hidden>
+        <h1 class="text-2xl font-bold">Apunta al QR</h1>
+        <div id="reader" class="overflow-hidden rounded-2xl bg-zinc-900"></div>
+        <p id="scan-message" class="text-zinc-300" role="status"></p>
+        <div class="mt-auto space-y-3">
+          <button type="button" data-go="search" class={secondary}>Buscar DNI o nombre</button>
+          <button type="button" data-back class={secondary}>Volver</button>
+        </div>
+      </section>
+
+      <section data-view="search" class="flex flex-1 flex-col gap-3 p-4" hidden>
+        <div class="flex items-center gap-3">
+          <button type="button" data-back class={`${secondary} !w-auto !min-h-12`}>Volver</button>
+          <h1 class="text-2xl font-bold">Buscar</h1>
+        </div>
+        <label for="query" id="query-label" class="text-zinc-300"></label>
+        <input id="query" class={field} autocomplete="off" spellcheck="false" />
+        <ul id="results" class="flex-1 space-y-2"></ul>
+        <div id="keypad" class="grid grid-cols-3 gap-2">
+          {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((d) => (
+            <button type="button" class={key} data-digit={d}>{d}</button>
+          ))}
+          <button type="button" class={`${key} !text-xl`} id="to-letters">Nombre</button>
+          <button type="button" class={key} data-digit="0">0</button>
+          <button type="button" class={key} id="backspace" aria-label="Borrar">⌫</button>
+        </div>
+        <button type="button" id="to-digits" class={secondary} hidden>Buscar por DNI</button>
+      </section>
+
+      <section data-view="confirm" class="flex flex-1 flex-col gap-4 p-6" hidden>
+        <div class="flex flex-1 flex-col justify-center gap-3 text-center">
+          <p id="confirm-name" class="text-4xl font-bold break-words"></p>
+          <p id="confirm-detail" class="text-2xl text-zinc-300"></p>
+        </div>
+        <button type="button" id="confirm-ok" class={`${btn} min-h-24 bg-green-700 text-2xl text-white`}>
+          Marcar ingreso
+        </button>
+        <button type="button" data-back class={secondary}>Cancelar</button>
+      </section>
+
+      <section data-view="sale" class="flex flex-1 flex-col p-4" hidden>
+        <div class="flex items-center gap-3 pb-3">
+          <button type="button" data-back class={`${secondary} !w-auto !min-h-12`}>Volver</button>
+          <h1 class="text-2xl font-bold">Venta en puerta</h1>
+        </div>
+        <form id="sale" class="flex flex-1 flex-col gap-3" novalidate>
+          <label class="space-y-1">
+            <span class="block text-zinc-300">Nombre</span>
+            <input name="nombres" class={field} autocomplete="off" autocapitalize="words" />
+          </label>
+          <label class="space-y-1">
+            <span class="block text-zinc-300" id="dni-label">DNI</span>
+            <input name="dni" class={field} autocomplete="off" inputmode="numeric" maxlength="8" />
+          </label>
+          <label class="space-y-1">
+            <span class="block text-zinc-300">Monto (S/)</span>
+            <input name="monto" class={field} autocomplete="off" inputmode="decimal" />
+          </label>
+          <p id="sale-error" class="rounded-xl bg-red-700 p-3" role="alert" hidden></p>
+          <fieldset class="mt-auto space-y-2 pt-2">
+            <legend class="pb-2 text-zinc-300">¿Cómo pagó? Se registra al tocar.</legend>
+            <button class={primary} value="yape">Yape</button>
+            <button class={primary} value="plin">Plin</button>
+            <button class={primary} value="efectivo">Efectivo</button>
+          </fieldset>
+        </form>
+      </section>
+
+      <section data-view="conflicts" class="flex flex-1 flex-col gap-4 p-4" hidden>
+        <h1 class="text-2xl font-bold">Por revisar</h1>
+        <p class="text-zinc-300">Esto pasó al subir lo que marcaste. Coméntaselo al organizador.</p>
+        <ul id="conflicts" class="space-y-3"></ul>
+        <button type="button" data-back class={`${secondary} mt-auto`}>Volver</button>
+      </section>
+
+      <div
+        id="verdict"
+        class="fixed inset-0 z-10 flex flex-col gap-4 p-6 pt-16 text-center"
+        role="alertdialog"
+        aria-labelledby="verdict-title"
+        aria-describedby="verdict-body"
+        hidden
+      >
+        <div id="verdict-body" class="flex flex-1 flex-col items-center justify-center gap-4 overflow-y-auto">
+          <p id="verdict-icon" class="text-8xl" aria-hidden="true"></p>
+          <h2 id="verdict-title" class="text-4xl font-black uppercase"></h2>
+          <p id="verdict-detail" class="text-2xl font-semibold"></p>
+          <p id="verdict-name" class="text-3xl font-bold break-words"></p>
+          <p id="verdict-dni" class="text-2xl"></p>
+        </div>
+        <button type="button" id="verdict-next" class={`${btn} min-h-20 bg-black text-2xl text-white`}></button>
+      </div>
+    </div>
+
+    <div id="print" class="hidden text-sm text-black print:block"></div>
+  </body>
+</html>
+
+<script>
+  import '../../scripts/door-app';
+</script>
+
+<style is:global>
+  [hidden] {
+    display: none !important;
+  }
+  #reader video {
+    width: 100% !important;
+  }
+  @page {
+    margin: 12mm;
+  }
+</style>
