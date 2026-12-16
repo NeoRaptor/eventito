@@ -24,7 +24,7 @@ Abre http://localhost:4321/eventito/. En desarrollo se usa el mock de API (`PUBL
 ## Probar la app de puerta
 
 - App: http://localhost:4321/eventito/puerta/#e=tocada-de-prueba&k=demo-puerta
-- QRs para escanear: http://localhost:4321/eventito/puerta/qr/
+- QRs para escanear: http://localhost:4321/eventito/demo-qrs/ (solo existe con `PUBLIC_API_MOCK=1`)
 
 El service worker (abrir sin señal) solo está en el build: `npm run build` con `PUBLIC_API_MOCK=1` y luego `npm run preview`.
 
