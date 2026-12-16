@@ -1,0 +1,107 @@
+---
+// Dev-only page at /demo-qrs. It's a dynamic route so it can produce zero pages
+// when the mock is off. QRs use `qrcode`, the same library as the digital ticket (M6).
+import '../styles/global.css';
+import QRCode from 'qrcode';
+import { seedAsistentes } from '../lib/api.mock';
+import { formatTime } from '../lib/door';
+
+export function getStaticPaths() {
+  return import.meta.env.PUBLIC_API_MOCK === '1' ? [{ params: { demoQrs: 'demo-qrs' } }] : [];
+}
+
+const rows = seedAsistentes();
+const pick = (indexes: number[], expected: (checkInAt: string) => string) =>
+  indexes.map((i) => {
+    const row = rows[i]!;
+    return {
+      id: row.id,
+      nombres: row.nombres,
+      dni: row.dni,
+      estado: row.check_in_at ? `${row.estado}, ya ingresó` : `${row.estado}, sin ingreso`,
+      expected: expected(row.check_in_at),
+    };
+  });
+
+const cases = [
+  ...pick([0, 1, 2], () => '✅ Puede pasar'),
+  ...pick([24, 25], (at) => `⚠️ Ya ingresó a las ${formatTime(at)}`),
+  ...pick([30, 31], () => '❌ Pendiente'),
+  { id: 'este-id-no-existe', nombres: 'Nadie', dni: '—', estado: 'no existe', expected: '❌ No está en tu lista' },
+];
+const codes = await Promise.all(
+  cases.map(async (c) => ({ ...c, svg: await QRCode.toString(c.id, { type: 'svg', margin: 4 }) })),
+);
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const focus = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900';
+---
+
+<!doctype html>
+<html lang="es-PE">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>QRs de demo · even.tito</title>
+    <link rel="icon" href="data:," />
+  </head>
+  <body class="bg-zinc-100 text-zinc-900 antialiased">
+    <main class="mx-auto max-w-6xl px-4 py-8">
+      <h1 class="text-2xl font-bold">QRs de demo</h1>
+      <p class="mt-2 max-w-prose text-zinc-700">
+        Escanéalos desde la app de puerta. Debajo de cada uno está su estado inicial y lo que
+        debería salir. Un QR ✅ pasa a ⚠️ después de escanearlo una vez.
+      </p>
+      <div class="mt-4 flex flex-wrap gap-3">
+        <a
+          href={`${base}/puerta/#e=tocada-de-prueba&k=demo-puerta`}
+          target="_blank"
+          class={`flex min-h-12 items-center rounded-xl bg-zinc-900 px-5 font-semibold text-white ${focus}`}
+        >
+          Abrir app de puerta
+        </a>
+        <button
+          id="reset"
+          type="button"
+          class={`min-h-12 rounded-xl border border-zinc-400 bg-white px-5 font-semibold ${focus}`}
+        >
+          Reiniciar datos demo
+        </button>
+      </div>
+      <p class="mt-2 text-sm text-zinc-700">
+        El reinicio afecta solo a este navegador. Si escaneas con tu celular, tócalo desde el celular.
+      </p>
+      <p id="reset-done" role="status" class="mt-2 font-semibold text-green-800"></p>
+
+      <ul class="mt-6 grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-6">
+        {codes.map((c) => (
+          <li class="rounded-2xl bg-white p-4 text-center">
+            <div
+              class="mx-auto max-w-64 [&_svg]:h-auto [&_svg]:w-full"
+              role="img"
+              aria-label={`Código QR de ${c.nombres}`}
+              set:html={c.svg}
+            />
+            <p class="mt-2 text-lg font-semibold">{c.nombres}</p>
+            <p>DNI {c.dni}</p>
+            <p class="text-zinc-700">Estado: {c.estado}</p>
+            <p class="mt-2 font-semibold">{c.expected}</p>
+          </li>
+        ))}
+      </ul>
+    </main>
+
+    <script is:inline>
+      document.getElementById('reset').addEventListener('click', () => {
+        const doorKey = 'eventito:door:v1:tocada-de-prueba';
+        const saved = JSON.parse(localStorage.getItem(doorKey) || 'null');
+        const pending = saved ? saved.queue.length : 0;
+        if (pending && !confirm(`Hay ${pending} acción(es) sin sincronizar que se van a borrar. ¿Reiniciar igual?`)) return;
+        localStorage.removeItem(doorKey);
+        // Last on purpose: an open door tab reloads itself when this key disappears.
+        localStorage.removeItem('eventito:mock:v1');
+        document.getElementById('reset-done').textContent = 'Listo, los datos demo volvieron al inicio.';
+      });
+    </script>
+  </body>
+</html>

@@ -43,6 +43,13 @@ function render(next: View) {
   else void stopScanner();
 }
 
+if (mock) {
+  // "Reiniciar datos demo" in another tab: drop the mock state this tab holds in memory.
+  window.addEventListener('storage', (event) => {
+    if (event.key === 'eventito:mock:v1' && event.newValue === null) location.reload();
+  });
+}
+
 window.addEventListener('hashchange', () => {
   // A new door link opened in this same tab.
   if (location.hash.includes('k=')) location.reload();
