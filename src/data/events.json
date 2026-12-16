@@ -1,0 +1,14 @@
+[
+  {
+    "slug": "tocada-de-prueba",
+    "apiUrl": "",
+    "nombre_evento": "Tocada de prueba",
+    "descripcion": "Evento de demostración de even.tito. Nada de esto es real.",
+    "fecha": "2027-01-23",
+    "hora_puertas": "20:00",
+    "local": "El Galpón Imaginario",
+    "ciudad": "Trujillo",
+    "og_image": "",
+    "acento": "#e11d48"
+  }
+]

@@ -1,0 +1,32 @@
+---
+import Base from '../../../layouts/Base.astro';
+import events from '../../../data/events.json';
+
+export function getStaticPaths() {
+  return events.map((event) => ({ params: { slug: event.slug }, props: { event } }));
+}
+
+const { event } = Astro.props;
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const fecha = new Intl.DateTimeFormat('es-PE', { dateStyle: 'full', timeZone: 'UTC' }).format(
+  new Date(`${event.fecha}T00:00:00Z`),
+);
+---
+
+<Base title={event.nombre_evento} description={event.descripcion} image={event.og_image || undefined}>
+  <p class="text-sm font-semibold uppercase tracking-wide" style={`color: ${event.acento}`}>
+    {fecha} · {event.hora_puertas}
+  </p>
+  <h1 class="mt-2 text-3xl font-bold">{event.nombre_evento}</h1>
+  <p class="mt-2 text-zinc-600">{event.local} · {event.ciudad}</p>
+  <p class="mt-6">{event.descripcion}</p>
+  <p class="mt-6 rounded-xl bg-zinc-100 p-4 text-sm text-zinc-700">
+    Página provisional. El diseño real llega en M3.
+  </p>
+  <a
+    href={`${base}/`}
+    class="mt-6 inline-flex min-h-12 items-center underline focus-visible:outline-2 focus-visible:outline-offset-2"
+  >
+    Volver
+  </a>
+</Base>

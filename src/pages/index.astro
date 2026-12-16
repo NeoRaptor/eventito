@@ -1,0 +1,24 @@
+---
+import Base from '../layouts/Base.astro';
+import events from '../data/events.json';
+
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+---
+
+<Base title="even.tito" description="Una página por evento, lista de asistentes y control de puerta. Gratis y sin comisiones.">
+  <h1 class="text-3xl font-bold">even.tito</h1>
+  <p class="mt-2 text-zinc-600">Una página por evento, lista de asistentes y control de puerta.</p>
+  <ul class="mt-8 space-y-3">
+    {events.map((e) => (
+      <li>
+        <a
+          href={`${base}/e/${e.slug}/`}
+          class="block min-h-12 rounded-xl border border-zinc-300 p-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900"
+        >
+          <span class="block font-semibold">{e.nombre_evento}</span>
+          <span class="block text-sm text-zinc-600">{e.local} · {e.ciudad}</span>
+        </a>
+      </li>
+    ))}
+  </ul>
+</Base>
