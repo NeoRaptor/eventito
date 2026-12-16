@@ -128,7 +128,9 @@ Append-only: `at`, `rol`, `accion`, `id`, `detalle`. Sirve para auditar y para e
 
 Respuesta estándar: `{ ok: boolean, data?, error?: { code, message } }`. Mensajes de error en español claro.
 
-**Tokens:** viajan en el *hash* de la URL (`/puerta#k=...`), así no quedan en logs. El frontend los guarda en `localStorage` y limpia el hash. Admin puede todo; puerta solo `syncList`, `checkIn` y `doorSale`.
+`checkIn`, `doorSale` y cada acción dentro de `batch` llevan `client_id` (generado en el celular; si se repite, se devuelve el resultado original) y `at` (ISO, hora real de la acción). Ver `docs/decisions/0004`.
+
+**Tokens:** viajan en el *hash* de la URL (`/puerta/#e=<slug>&k=...`, ver `docs/decisions/0005`), así no quedan en logs. El frontend los guarda en `localStorage` y limpia el hash. Admin puede todo; puerta solo `syncList`, `checkIn` y `doorSale`.
 
 ## 7. Pantallas y UX
 
