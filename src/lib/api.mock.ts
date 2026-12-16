@@ -4,7 +4,7 @@ import type {
   Actions,
   ApiResponse,
   Asistente,
-  CheckInTarget,
+  CheckInParams,
   Config,
   DoorSaleInput,
   Persona,
@@ -143,8 +143,37 @@ function emptyRow(): Asistente {
   };
 }
 
-export function createMockClient(config: Config = MOCK_CONFIG): ApiClient {
-  const rows = seedAsistentes();
+function eventTime(at: string | undefined): string {
+  return at && !Number.isNaN(Date.parse(at)) ? at : new Date().toISOString();
+}
+
+type MockStorage = Pick<Storage, 'getItem' | 'setItem'>;
+const STORAGE_KEY = 'eventito:mock:v1';
+
+/** Pass `storage` to keep the mock's data across page reloads. */
+export function createMockClient(
+  config: Config = MOCK_CONFIG,
+  storage?: MockStorage,
+): ApiClient {
+  const saved = storage?.getItem(STORAGE_KEY);
+  const state: { rows: Asistente[]; processed: Record<string, ApiResponse<unknown>> } = saved
+    ? JSON.parse(saved)
+    : { rows: seedAsistentes(), processed: {} };
+  const { rows, processed } = state;
+
+  /** Replays the stored result when a client_id arrives a second time. */
+  function once<T>(clientId: string | undefined, fn: () => T): T {
+    if (!clientId) return fn();
+    const prev = processed[clientId] as ApiResponse<T> | undefined;
+    if (prev) {
+      if (prev.ok) return structuredClone(prev.data);
+      throw new ApiError(prev.error.code, prev.error.message);
+    }
+    const res = run(fn);
+    processed[clientId] = structuredClone(res);
+    if (!res.ok) throw new ApiError(res.error.code, res.error.message);
+    return res.data;
+  }
 
   function byId(id: string): Asistente {
     const row = rows.find((r) => r.id === id);
@@ -169,7 +198,7 @@ export function createMockClient(config: Config = MOCK_CONFIG): ApiClient {
     }
   }
 
-  function checkIn(target: CheckInTarget, rol: Rol) {
+  function checkIn(target: CheckInParams, rol: Rol) {
     let row: Asistente;
     if ('id' in target) {
       row = byId(target.id);
@@ -182,7 +211,7 @@ export function createMockClient(config: Config = MOCK_CONFIG): ApiClient {
     if (row.estado === 'pendiente') throw new ApiError('PENDING', 'Esta entrada está pendiente de validar.');
     if (row.estado === 'rechazada') throw new ApiError('REJECTED', 'Esta entrada no es válida.');
     if (row.check_in_at) return { ok: false, ya_ingreso_at: row.check_in_at };
-    row.check_in_at = new Date().toISOString();
+    row.check_in_at = eventTime(target.at);
     row.check_in_por = rol;
     return { ok: true };
   }
@@ -195,7 +224,7 @@ export function createMockClient(config: Config = MOCK_CONFIG): ApiClient {
     if (!Number.isFinite(input.monto) || input.monto < 0) {
       throw new ApiError('INVALID', 'Revisa el monto.');
     }
-    const now = new Date().toISOString();
+    const now = eventTime(input.at);
     const row: Asistente = {
       ...emptyRow(),
       nombres: input.nombres.trim(), dni: input.dni ?? '', monto: input.monto, metodo: input.metodo,
@@ -267,11 +296,13 @@ export function createMockClient(config: Config = MOCK_CONFIG): ApiClient {
       })),
       serverTime: new Date().toISOString(),
     }),
-    checkIn,
-    doorSale,
+    checkIn: (p, rol) => once(p.client_id, () => checkIn(p, rol)),
+    doorSale: (p, rol) => once(p.client_id, () => doorSale(p, rol)),
     batch: ({ actions }, rol) =>
       actions.map((a: QueuedAction) =>
-        run(() => (a.action === 'checkIn' ? checkIn(a, rol) : doorSale(a, rol))),
+        run(() =>
+          once<unknown>(a.client_id, () => (a.action === 'checkIn' ? checkIn(a, rol) : doorSale(a, rol))),
+        ),
       ),
   };
 
@@ -286,7 +317,7 @@ export function createMockClient(config: Config = MOCK_CONFIG): ApiClient {
 
   return {
     async call(action, params, token) {
-      return run(() => {
+      const response = run(() => {
         const allowed = ROLES[action];
         const rol: Rol | undefined =
           token === MOCK_TOKENS.admin ? 'admin' : token === MOCK_TOKENS.puerta ? 'puerta' : undefined;
@@ -299,6 +330,8 @@ export function createMockClient(config: Config = MOCK_CONFIG): ApiClient {
         ) => Actions[typeof action]['data'];
         return handler(params, rol ?? 'puerta');
       });
+      storage?.setItem(STORAGE_KEY, JSON.stringify(state));
+      return response;
     },
   };
 }

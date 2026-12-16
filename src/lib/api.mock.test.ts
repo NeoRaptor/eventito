@@ -4,6 +4,7 @@ import { MOCK_CONFIG, MOCK_TOKENS, createMockClient, seedAsistentes } from './ap
 
 const { admin, puerta } = MOCK_TOKENS;
 const seed = seedAsistentes();
+const at = '2027-01-24T03:14:00.000Z';
 
 describe('mock API', () => {
   let api: ApiClient;
@@ -70,7 +71,13 @@ describe('mock API', () => {
     const id = seed[0]!.id;
     const res = await api.call(
       'batch',
-      { actions: [{ action: 'checkIn', id }, { action: 'checkIn', id }, { action: 'checkIn', id: 'nope' }] },
+      {
+        actions: [
+          { action: 'checkIn', id, client_id: 'a', at },
+          { action: 'checkIn', id, client_id: 'b', at },
+          { action: 'checkIn', id: 'nope', client_id: 'c', at },
+        ],
+      },
       puerta,
     );
     expect(res).toMatchObject({
@@ -80,6 +87,34 @@ describe('mock API', () => {
         { ok: true, data: { ok: false } },
         { ok: false, error: { code: 'NOT_FOUND' } },
       ],
+    });
+  });
+
+  it('does not duplicate a door sale retried with the same client_id', async () => {
+    const sale = { nombres: 'Ana', monto: 25, metodo: 'efectivo', client_id: 's1', at } as const;
+    const first = await api.call('doorSale', sale, puerta);
+    expect(await api.call('doorSale', sale, puerta)).toEqual(first);
+    const list = await api.call('syncList', {}, puerta);
+    if (!list.ok) throw new Error(list.error.message);
+    expect(list.data.rows).toHaveLength(41);
+  });
+
+  it('records the time the action happened, not the time it arrived', async () => {
+    const id = seed[0]!.id;
+    await api.call('checkIn', { id, client_id: 'k1', at }, puerta);
+    expect(await api.call('getTicket', { id })).toMatchObject({ data: { check_in: at } });
+  });
+
+  it('keeps its data across clients that share a storage', async () => {
+    const mem = new Map<string, string>();
+    const storage = {
+      getItem: (k: string) => mem.get(k) ?? null,
+      setItem: (k: string, v: string) => void mem.set(k, v),
+    };
+    const id = seed[0]!.id;
+    await createMockClient(MOCK_CONFIG, storage).call('checkIn', { id, client_id: 'k1', at }, puerta);
+    expect(await createMockClient(MOCK_CONFIG, storage).call('getTicket', { id })).toMatchObject({
+      data: { check_in: at },
     });
   });
 

@@ -77,9 +77,19 @@ export interface Persona {
   telefono?: string;
 }
 
-export type CheckInTarget = { id: string } | { dni: string };
+/**
+ * Sent with every door write. `client_id` makes retries idempotent and `at` is when
+ * the action really happened, which may be long before it reaches the server.
+ */
+export interface ClientMeta {
+  client_id: string;
+  at: string;
+}
 
-export interface DoorSaleInput {
+export type CheckInTarget = { id: string } | { dni: string };
+export type CheckInParams = CheckInTarget & Partial<ClientMeta>;
+
+export interface DoorSaleInput extends Partial<ClientMeta> {
   nombres: string;
   dni?: string;
   monto: number;
@@ -87,8 +97,8 @@ export interface DoorSaleInput {
 }
 
 export type QueuedAction =
-  | ({ action: 'checkIn' } & CheckInTarget)
-  | ({ action: 'doorSale' } & DoorSaleInput);
+  | ({ action: 'checkIn'; id: string } & ClientMeta)
+  | ({ action: 'doorSale' } & DoorSaleInput & ClientMeta);
 
 export type SyncRow = Pick<
   Asistente,
@@ -118,7 +128,7 @@ export interface Actions {
   validate: { params: { id: string }; data: Asistente };
   reject: { params: { id: string }; data: Asistente };
   syncList: { params: object; data: { rows: SyncRow[]; serverTime: string } };
-  checkIn: { params: CheckInTarget; data: { ok: boolean; ya_ingreso_at?: string } };
+  checkIn: { params: CheckInParams; data: { ok: boolean; ya_ingreso_at?: string } };
   doorSale: { params: DoorSaleInput; data: Asistente };
   batch: { params: { actions: QueuedAction[] }; data: ApiResponse<unknown>[] };
 }

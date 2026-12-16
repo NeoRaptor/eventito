@@ -34,7 +34,17 @@ export function createHttpClient(apiUrl: string): ApiClient {
 export async function getApi(apiUrl: string): Promise<ApiClient> {
   if (import.meta.env.PUBLIC_API_MOCK === '1') {
     const { createMockClient } = await import('./api.mock');
-    return createMockClient();
+    const mock = createMockClient(undefined, globalThis.localStorage);
+    return {
+      // The mock never touches the network, so it has to fake being offline.
+      call: (action, params, token) =>
+        globalThis.navigator?.onLine === false
+          ? Promise.resolve({
+              ok: false,
+              error: { code: 'NETWORK', message: 'No pudimos conectarnos. Revisa tu señal.' },
+            })
+          : mock.call(action, params, token),
+    };
   }
   return createHttpClient(apiUrl);
 }
